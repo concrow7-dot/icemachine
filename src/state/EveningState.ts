@@ -6,10 +6,10 @@ import { explorationTipCents } from './ExplorationTip';
 import { MAPS, currentMap, fixedParkedCars, setCurrentMap, type MapId } from '../config/maps';
 import { arrivalSpot } from './RingLaps';
 import {
-  BASS_INDOORS_FACTOR, STORY_INDOORS_FACTOR, CUSTOMER_INDOORS_FACTOR, DRUM_CONE_RADIUS_FACTOR, DRUM_CONE_SOLO_SECONDS, LOU_BALL_REVERSED_SECONDS, LOU_BALL_TIP_FACTOR, GAS_CAN_FILL, COOLER_CAPACITY, ROTARY_HINT_LINE, ROTARY_HINT_REGULARS, REFUSE_ABOVE_CENTS, SMILE_TIP_PERCENT_STEPS, SPONGEPOP_KID_TIP_POINTS, TIP_PERCENT_STEPS } from '../config/tuning';
+  BASS_INDOORS_FACTOR, STORY_INDOORS_FACTOR, CUSTOMER_INDOORS_FACTOR, DRUM_CONE_RADIUS_FACTOR, DRUM_CONE_SOLO_SECONDS, LOU_BALL_REVERSED_SECONDS, LOU_BALL_TIP_FACTOR, TOW_COST_CENTS, GAS_CAN_FILL, COOLER_CAPACITY, ROTARY_HINT_LINE, ROTARY_HINT_REGULARS, REFUSE_ABOVE_CENTS, SMILE_TIP_PERCENT_STEPS, SPONGEPOP_KID_TIP_POINTS, TIP_PERCENT_STEPS } from '../config/tuning';
 import { coolerCellOpenIn, truckSpec, type TruckSpec } from './TruckSpec';
 import type { WorcesterMap } from '../config/mapTypes';
-import { Residents, type ResidentNow, type Wall } from './Residents';
+import { Residents, type Resident, type ResidentNow, type Wall } from './Residents';
 import { CurbFinder } from './CurbFinder';
 import { assignHints } from './Hints';
 import { HINT_LINES } from '../config/hintLines';
@@ -49,10 +49,12 @@ import {
 import { MAX_PRICE_CENTS, MENU_STARTS_AT_TOP } from '../config/tuning';
 import { MIRRORS_ID, SPEEDY_ID } from '../config/powerUps';
 import { SPEEDY_SPEED_FACTOR } from '../config/tuning';
+import { XP_DISTANCE_STEP, XP_DISTANCE_STEPS_PX, XP_FAST_PRICE, XP_HARD_TO_FIND, XP_NEW_PERSON, XP_NO_DENTS, XP_REGULAR, XP_SERVED_STEPS, XP_WALKER } from '../config/tuning';
 import { BASS_ID, FREE_NOTE_IDS, GAS_CAN_ID, NOTEBOOK_ID, iceCreamNoteId, POWER_UP_TREES, SMILE_ID, storyRefuseAboveCents } from '../config/powerUps';
 import { buyStatus, placeNotes, type BuyStatus } from './PowerUpBoard';
 import { addNotebookEntry, type NotebookEntry } from './Notebook';
 import { walkInRoute } from './ComingHome';
+import { StreetNet } from './StreetWalk';
 import { RoadGraph } from './RoadGraph';
 
 /** SCREAM-296: every note on the cork board. */
@@ -63,6 +65,8 @@ export const EveningEvents = {
   MoneyChanged: 'money-changed',
   /** () — the clock reached 8pm */
   Ended: 'ended',
+  /** SCREAM-395: (points: number, xp: number, label: string) — XP was earned (points > 0) or spent on a note */
+  XpChanged: 'xp-changed',
   /** (waiting: boolean) — a customer arrived at, or left, the window */
   CustomerChanged: 'customer-changed',
   /** () — a cooler slot's flavour, quantity or price changed */
@@ -167,6 +171,7 @@ export class EveningState extends Phaser.Events.EventEmitter {
   private explorationTotalCents = 0;
   /**
    * SCREAM-334: how much longer the steering is reversed (left is right), in ms. 0 = normal.
+   * SCREAM-389: for the same time the gas and the brake are swapped too.
    * SCREAM-358 (PO, November 15: "The key bindings reversing isn't happening"): it runs down only
    * while the truck is moving. It used to run down parked too, so after a sale (parked on the brake,
    * waiting for or serving the next customer) it was over before the player steered at all.
@@ -318,6 +323,8 @@ export class EveningState extends Phaser.Events.EventEmitter {
     uncleGas?: boolean;
     /** SCREAM-296: Story only: the power-ups bought so far this run (note ids). */
     powerUps?: readonly string[];
+    /** SCREAM-395: Story only: the XP in hand so far this run. */
+    xp?: number;
     /** SCREAM-245: Story only: what the Handy Notebook holds so far this run. */
     notebook?: readonly NotebookEntry[];
   }, mapId: MapId = 'worcester', guided = false) {
@@ -351,6 +358,7 @@ export class EveningState extends Phaser.Events.EventEmitter {
     this.otherMapSeen = carry?.otherMapSeen ?? false;
     this.uncleGasLeft = carry?.uncleGas ?? false;
     this.powerUpsOwned = [...(carry?.powerUps ?? [])];
+    this.xpNow = carry?.xp ?? 0; // SCREAM-395
     this.notebook = (carry?.notebook ?? []).map((e) => ({ ...e })); // SCREAM-245
     this.truckNow = truckSpec(!!carry?.story, this.powerUpsOwned);
     this.gasCanReady = this.powerUpsOwned.includes(GAS_CAN_ID); // SCREAM-122: full again every day
@@ -408,7 +416,9 @@ export class EveningState extends Phaser.Events.EventEmitter {
       const map = MAPS[id];
       const roads = roadsOf(id, map.data);
       const cars = () => [...fixedParkedCars(map), ...(this.residentsByMap.get(id)?.carsNow ?? []).filter((c) => !c.moving)]; // SCREAM-252 (SCREAM-380: not the cars driving home)
-      people = new Residents(map.residents, Math.random, new CurbFinder(roads, pinkSquareFitsOn(map.data, roads, cars)), this.story);
+      // SCREAM-394: in Story (not the uncle's evening) the map's street walkers are among its people.
+      const strolling = this.story && !this.tutorial ? (map.walkers ?? []) : [];
+      people = new Residents(strolling.length ? [...map.residents, ...strolling] : map.residents, Math.random, new CurbFinder(roads, pinkSquareFitsOn(map.data, roads, cars)), this.story, !!this.story && !this.tutorial); // SCREAM-393: Story's indoor routine, not in the uncle's evening
       people.carsOn = !!this.story && !this.tutorial; // SCREAM-252: Story, not the uncle's evening
       people.nowMinutes = () => this.clockMinutes; // SCREAM-249: hours of the evening
       people.hardToFindOn = !this.tutorial; // SCREAM-250: not in the uncle's evening
@@ -417,6 +427,7 @@ export class EveningState extends Phaser.Events.EventEmitter {
       people.speedyFactor = this.speedyFactor; // SCREAM-342
       people.walls = wallsOf(map.data);
       if (this.story && !this.tutorial) people.openPark(); // SCREAM-224: people at the park, Story only, not the uncle's evening
+      if (strolling.length) people.openStreets(new StreetNet(map.data.roads, map.data)); // SCREAM-394
       if (this.story && !this.tutorial) {
         // SCREAM-379: away on their unticked days. SCREAM-380: car owners drive home (the streets' web is made the first time it is needed).
         let graph: RoadGraph | null = null;
@@ -450,6 +461,7 @@ export class EveningState extends Phaser.Events.EventEmitter {
     if (!person || !this.story) return;
     if (this.tutorial?.step === 'sale') return; // the uncle's sale (PO)
     const id = person.resident.id;
+    this.xpForSale(sale, person.resident, (this.visits[id] ?? 0) === 0); // SCREAM-395
     this.visits[id] = (this.visits[id] ?? 0) + 1;
     if (this.visits[id] !== 2 || this.residents.kindOf(person.resident) !== 'regular') return;
     this.secondVisits.push(id);
@@ -603,6 +615,8 @@ export class EveningState extends Phaser.Events.EventEmitter {
       this.endPending = true;
       return;
     }
+    // SCREAM-395 (PO, November 17): "an evening with no dents" earns XP (only if the truck left home).
+    if (this.xpOn && this.xpDrivenPx > 0 && this.damageTotalCents === 0) this.addXp(XP_NO_DENTS, 'No dents');
     this.ended = true;
     this.emit(EveningEvents.Ended);
   }
@@ -662,6 +676,13 @@ export class EveningState extends Phaser.Events.EventEmitter {
     this.changeMoney(cents, 'Debug');
   }
 
+  /** Debug (Shift+-, SCREAM-395): XP to test the XP tree with, in Story (the uncle's evening too). Not on the end-of-day list. */
+  debugAddXp(points: number): void {
+    if (this.ended || !this.story) return;
+    this.xpNow += points;
+    this.emit(EveningEvents.XpChanged, points, this.xpNow, 'Debug');
+  }
+
   /**
    * Debug (Shift+0, SCREAM-337; PO, November 15): "another testing helper. Fill gas." The tank
    * is full again; it costs nothing and counts as no purchase. The Temporary Gas Can is left alone.
@@ -712,7 +733,7 @@ export class EveningState extends Phaser.Events.EventEmitter {
   powerUpStatus(id: string): BuyStatus | null {
     const note = POWER_UP_NOTES.find((n) => n.id === id);
     // SCREAM-271: the free notes (the Chocolate Eclair) are owned without being in the run's list.
-    return note ? buyStatus(note, [...FREE_NOTE_IDS, ...this.powerUpsOwned], this.cashCents, this.atHome) : null;
+    return note ? buyStatus(note, [...FREE_NOTE_IDS, ...this.powerUpsOwned], this.cashCents, this.atHome, this.xpNow) : null;
   }
 
   /**
@@ -723,7 +744,8 @@ export class EveningState extends Phaser.Events.EventEmitter {
     // SCREAM-334: an ice cream made for Story's cork board is never on Quick play's clipboard.
     if (!this.story) return !getFlavour(flavour).storyOnly;
     const id = iceCreamNoteId(flavour);
-    return FREE_NOTE_IDS.includes(id) || this.powerUpsOwned.includes(id);
+    // SCREAM-396: an ice cream whose note is off the board (the sandwich) can't be stocked, even by an old save that owns it.
+    return FREE_NOTE_IDS.includes(id) || (this.powerUpsOwned.includes(id) && POWER_UP_TREES.some((t) => t.notes.some((n) => n.id === id)));
   }
 
   /** SCREAM-303: tonight's tip steps: 25% first and 10 seconds longer once Service With A Smile is owned. */
@@ -805,7 +827,7 @@ export class EveningState extends Phaser.Events.EventEmitter {
     return this.powerUpsOwned.includes(MIRRORS_ID);
   }
 
-  /** SCREAM-366: how likely someone indoors is to come out, against someone in their yard (Story: a quarter; half with the bass). */
+  /** SCREAM-366: how likely someone indoors is to come out, against someone in their yard (Story: a tenth; the same as outdoors with the bass, SCREAM-393). */
   get indoorsFactor(): number {
     if (!this.story) return CUSTOMER_INDOORS_FACTOR;
     return this.powerUpsOwned.includes(BASS_ID) ? BASS_INDOORS_FACTOR : STORY_INDOORS_FACTOR;
@@ -820,9 +842,80 @@ export class EveningState extends Phaser.Events.EventEmitter {
     this.truckNow = truckSpec(!!this.story, this.powerUpsOwned); // SCREAM-309: a power-up may change the truck
     if (id === BASS_ID) for (const people of this.residentsByMap.values()) people.indoorsFactor = this.indoorsFactor; // SCREAM-329, SCREAM-366: from now on
     if (id === SPEEDY_ID) for (const people of this.residentsByMap.values()) people.speedyFactor = this.speedyFactor; // SCREAM-342: from now on
+    if (note.xp > 0) {
+      // SCREAM-395: an XP note is paid with XP, not cash.
+      this.xpNow -= note.xp;
+      this.xpSpent += note.xp;
+      this.emit(EveningEvents.XpChanged, -note.xp, this.xpNow, 'Power-up');
+      return true;
+    }
     this.powerUpsSpentCents += note.priceCents;
     this.changeMoney(-note.priceCents, 'Power-up');
     return true;
+  }
+
+  // ---- XP (SCREAM-395) ----
+
+  private xpNow = 0;
+  private xpSpent = 0;
+  private xpServed = 0;
+  private xpDrivenPx = 0;
+  private readonly xpTally = new Map<string, { count: number; points: number }>();
+
+  /** The XP in hand: the run's, plus tonight's, less what was spent on notes. */
+  get xp(): number {
+    return this.xpNow;
+  }
+
+  /**
+   * PO, November 17: "No xp in quickplay. No xp when the uncle is with you but once he leaves then you can."
+   * So: Story only, and on the uncle's evening only from his goodbye on (or once he is skipped).
+   */
+  get xpOn(): boolean {
+    if (!this.story) return false;
+    const uncle = this.tutorial;
+    return !uncle || uncle.skipped || uncle.step === 'alone' || uncle.step === 'done';
+  }
+
+  /** Tonight's XP by where it came from, biggest first, and its total (the end-of-day screen shows it). */
+  get xpEarned(): { total: number; spent: number; lines: { label: string; count: number; points: number }[] } {
+    const lines = [...this.xpTally].map(([label, t]) => ({ label, ...t })).sort((a, b) => b.points - a.points);
+    return { total: lines.reduce((sum, l) => sum + l.points, 0), spent: this.xpSpent, lines };
+  }
+
+  /** Earns XP (when it is on). `label` is its line on the end-of-day screen; `quiet` leaves the pop-up to the caller. */
+  private addXp(points: number, label: string, quiet = false): number {
+    if (!this.xpOn || this.ended || points <= 0) return 0;
+    this.xpNow += points;
+    const line = this.xpTally.get(label) ?? { count: 0, points: 0 };
+    line.count += 1;
+    line.points += points;
+    this.xpTally.set(label, line);
+    if (!quiet) this.emit(EveningEvents.XpChanged, points, this.xpNow, label);
+    return points;
+  }
+
+  /** A paid sale's XP, shown as one pop-up. `first`: this person had never been served this run. */
+  private xpForSale(sale: Sale, who: Resident, first: boolean): void {
+    if (!this.xpOn) return;
+    this.xpServed += 1;
+    let points = 0;
+    const step = XP_SERVED_STEPS.find(([customers]) => customers === this.xpServed);
+    if (step) points += this.addXp(step[1], 'Customers', true);
+    if (first) points += this.addXp(XP_NEW_PERSON, 'New faces', true);
+    if (who.hardToFind) points += this.addXp(XP_HARD_TO_FIND, 'Hard to find', true);
+    else if (who.walker) points += this.addXp(XP_WALKER, 'Walkers', true);
+    else if (this.residents.kindOf(who) === 'regular') points += this.addXp(XP_REGULAR, 'Regulars', true);
+    if (sale.outcome?.kind === 'paid' && sale.outcome.tipPercent >= Math.max(...sale.tipSteps)) points += this.addXp(XP_FAST_PRICE, 'Fast prices', true);
+    if (points > 0) this.emit(EveningEvents.XpChanged, points, this.xpNow, 'Sale');
+  }
+
+  /** PO: XP for "distance driven", at steps of one evening's driving. */
+  private xpForDriving(px: number): void {
+    if (!this.xpOn) return;
+    const before = this.xpDrivenPx;
+    this.xpDrivenPx += px;
+    for (const at of XP_DISTANCE_STEPS_PX) if (before < at && this.xpDrivenPx >= at) this.addXp(XP_DISTANCE_STEP, 'Distance');
   }
 
   /**
@@ -867,6 +960,12 @@ export class EveningState extends Phaser.Events.EventEmitter {
   }
 
   /** SCREAM-119: true if the evening ended because the tank ran empty. */
+  /** SCREAM-390: what tonight's tow home cost, in cents (0 when there was none, or it was free). */
+  private towPaidCents = 0;
+  get towCents(): number {
+    return this.towPaidCents;
+  }
+
   get endedOutOfGas(): boolean {
     return this.ranOutOfGas;
   }
@@ -897,6 +996,7 @@ export class EveningState extends Phaser.Events.EventEmitter {
    */
   burnFuel(px: number): boolean {
     if (this.ended || px <= 0) return false;
+    this.xpForDriving(px); // SCREAM-395
     const before = this.fuelLeft;
     this.fuelLeft = Math.max(0, this.fuelLeft - px / this.spec.fuelTankPx);
     if (before > 0 && this.fuelLeft <= 0) {
@@ -905,6 +1005,12 @@ export class EveningState extends Phaser.Events.EventEmitter {
         this.gasCansPoured += 1;
         this.fuelLeft = GAS_CAN_FILL;
         return true;
+      }
+      // SCREAM-390: in Story (not the uncle's evening) the tow home costs TOW_COST_CENTS, counted with tonight's gas.
+      if (this.story && (!this.tutorial || this.tutorial.skipped)) {
+        this.towPaidCents = TOW_COST_CENTS;
+        this.gasSpentCents += TOW_COST_CENTS;
+        this.changeMoney(-TOW_COST_CENTS, 'Tow home');
       }
       this.ranOutOfGas = true;
       this.endNow();
@@ -1042,7 +1148,7 @@ export class EveningState extends Phaser.Events.EventEmitter {
     this.saleNow = new Sale(order, this.coolerSlots.length, this.nowMsValue, Math.random() < this.orderPictureChance, this.isSoldOut);
     // SCREAM-250 (PO): a hard-to-find customer tips 4 times as much (Story only, like all traits).
     if (this.story && customer?.resident.hardToFind) this.saleNow.tipFactor = HARD_TO_FIND_TIP_FACTOR;
-    // SCREAM-334 (PO): a sale with a Two Ball Lou Ball pays double the tip, once, however many are in the order.
+    // SCREAM-334 (PO): a sale with a Two Ball Lou Ball pays 1.5 times the tip (SCREAM-389; it was double), once, however many are in the order.
     if (this.story && order.some((line) => line.flavour === 'louball')) {
       this.saleNow.louBall = true;
       this.saleNow.tipFactor *= LOU_BALL_TIP_FACTOR;
@@ -1244,6 +1350,7 @@ export class EveningState extends Phaser.Events.EventEmitter {
     this.tutorial?.signal('saleClosed');
     if (this.endPending) {
       this.endPending = false;
+      if (this.xpOn && this.xpDrivenPx > 0 && this.damageTotalCents === 0) this.addXp(XP_NO_DENTS, 'No dents'); // SCREAM-395
       this.ended = true;
       this.emit(EveningEvents.Ended);
     }

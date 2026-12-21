@@ -1,4 +1,4 @@
-// SCREAM-334 and SCREAM-335: the Ice Cream tree's third row. The Two Ball Lou Ball (double tip,
+// SCREAM-334 and SCREAM-335: the Ice Cream tree's third row. The Two Ball Lou Ball (1.5 times the tip since SCREAM-389,
 // then the steering is reversed for 10 seconds of driving) and the Drum Cone (a drum solo that
 // reaches further for 30 seconds). Also the cooler with more than four ice creams unlocked.
 const { chromium } = require('playwright');
@@ -53,22 +53,29 @@ const { chromium } = require('playwright');
   await until(async () => (await scenes()).includes('StoryIntro')); await press('Enter');
   await until(async () => (await scenes()).includes('Cooler')); await wait(300);
   await ev("(e.changeMoney(30000, 'Test', false), true)");
-  check('SCREAM-334: the Two Ball Lou Ball\'s note: $20 (SCREAM-376), under SpongePop, with the PO\'s line and the $3.00 limit', await page.evaluate(async () => { const { POWER_UP_TREES } = await import('/src/config/powerUps.js'); const n = POWER_UP_TREES.find(t => t.id === 'icecream').notes.find(n => n.id === 'icecream-louball'); return [n.name, n.priceCents, n.col, n.row, n.from.join(), n.description].join(' | '); }), "TWO BALL LOU BALL | 2000 | 0 | 2 | icecream-spongepop | High upside, crazy downside. The average person won't pay more than $3.00 for one. Costs you $0.75 each to stock.");
-  check('...it can\'t be bought before SpongePop; after SpongePop it can', (await ev("e.buyPowerUp('icecream-louball')")) + ' ' + (await ev("e.buyPowerUp('icecream-spongepop')")) + ' ' + (await ev("e.buyPowerUp('icecream-louball')")) + ' ' + (await ev('e.unlockedFlavours.join()')), 'false true true eclair,spongepop,louball');
+  check('SCREAM-334: the Two Ball Lou Ball\'s note: $20 (SCREAM-376), last, under More Space for Scream (SCREAM-396), with the PO\'s line and the $3.00 limit', await page.evaluate(async () => { const { POWER_UP_TREES } = await import('/src/config/powerUps.js'); const n = POWER_UP_TREES.flatMap(t => t.notes).find(n => n.id === 'icecream-louball'); return [n.name, n.priceCents, n.col, n.row, n.from.join(), n.description].join(' | '); }), "TWO BALL LOU BALL | 2000 | 1 | 6 | more-junk | High upside, crazy downside. The average person won't pay more than $3.00 for one. Costs you $0.75 each to stock.");
+  // SCREAM-396: the ice creams hang low in the Money tree now. This suite is about the ice creams, so the notes above them are simply owned.
+  await ev("(e.powerUpsOwned.push('temp-gas-can', 'upgrade-speaker', 'heavier-bass'), true)");
+  check('...it can\'t be bought before More Space for Scream; after it, it can (SpongePop hangs under the Speaker)', (await ev("e.buyPowerUp('icecream-louball')")) + ' ' + (await ev("e.buyPowerUp('icecream-spongepop')")) + ' ' + (await ev("(e.powerUpsOwned.push('more-junk'), e.buyPowerUp('icecream-louball'))")) + ' ' + (await ev('e.unlockedFlavours.join()')), 'false true true eclair,spongepop,louball');
+  // ...and More Space for Scream is taken away again: its own checks are further down.
+  await page.evaluate(async () => { const { truckSpec } = await import('/src/state/TruckSpec.js'); const e = window.__game.registry.get('evening'); e.powerUpsOwned.splice(e.powerUpsOwned.indexOf('more-junk'), 1); e.truckNow = truckSpec(true, e.powerUps); });
   check('...it costs $0.75 to stock (SCREAM-365; was $1.00) and is refused above $3.00', await page.evaluate(async () => { const { getFlavour } = await import('/src/config/flavours.js'); const e = window.__game.registry.get('evening'); return getFlavour('louball').costCents + ' ' + e.refuseAboveCents('louball') + ' ' + e.slots.find(x => x.flavour === 'louball').priceCents; }), '75 300 300');
-  check('...the sandwich hangs from it: it can be bought now', await ev("e.buyPowerUp('icecream-cookie')"), true);
-  // SCREAM-376: the Explorer Pop hangs under the Drum Cone now; here it is owned without it, as in a run saved before the swap.
+  check('SCREAM-396: the sandwich is off the board: it can\'t be bought, and a run saved while it was owned can\'t stock it', (await ev("e.buyPowerUp('icecream-cookie')")) + ' ' + (await ev("(() => { e.powerUpsOwned.push('icecream-cookie'); const ok = e.flavourUnlocked('cookie'); e.powerUpsOwned.pop(); return ok; })()")), 'false false');
+  // SCREAM-396: the Explorer Pop hangs under More Space for Scream now; here it is owned without it, as in a run saved before the change.
   await ev("(e.powerUpsOwned.push('icecream-explorer'), true)");
 
-  // ---- The cooler with five ice creams ----
+  // ---- SCREAM-335: the Drum Cone's note ----
+  check('SCREAM-335: the Drum Cone\'s note: $15, under the Bass (SCREAM-396), with the PO\'s line and the $3.00 limit', await page.evaluate(async () => { const { POWER_UP_TREES } = await import('/src/config/powerUps.js'); const n = POWER_UP_TREES.flatMap(t => t.notes).find(n => n.id === 'icecream-drumcone'); return [n.name, n.priceCents, n.col, n.row, n.from.join(), n.description].join(' | '); }), "DRUM CONE | 1500 | 3 | 3 | heavier-bass | Drum solo reaches more of the neighborhood. The average person won't pay more than $3.00 for one. Costs you $0.75 each to stock.");
+  check('...bought (the Bass is owned): $0.75 to stock (SCREAM-365), refused above $3.00', (await ev("e.buyPowerUp('icecream-drumcone')")) + ' ' + (await page.evaluate(async () => { const { getFlavour } = await import('/src/config/flavours.js'); const e = window.__game.registry.get('evening'); return getFlavour('drumcone').costCents + ' ' + e.refuseAboveCents('drumcone') + ' ' + e.slots.find(x => x.flavour === 'drumcone').priceCents; })), 'true 75 300 300');
+  // ---- The cooler with five ice creams (SCREAM-396: all of Story's, now that the sandwich is off the board) ----
   await sc('Cooler', '(s.scene.restart(), true)'); await wait(700);
-  check('Five ice creams unlocked: the clipboard lists all five, in the order of the list', await sc('Cooler', "s.offered.map(f => f.id).join()"), 'eclair,spongepop,explorer,cookie,louball');
+  check('Five ice creams unlocked: the clipboard lists all five, in the order of the list', await sc('Cooler', "s.offered.map(f => f.id).join()"), 'eclair,spongepop,explorer,louball,drumcone');
   check('...the rows sit closer together and every row is above the totals', await sc('Cooler', "s.rowYs.join() + ' ' + (Math.max(...s.rowYs) + 20 < s.totals.y - 14)"), '140,182,224,266,308 true');
-  for (const f of ['eclair', 'spongepop', 'explorer', 'cookie', 'louball']) {
+  for (const f of ['eclair', 'spongepop', 'explorer', 'louball', 'drumcone']) {
     const [x, y] = await sc('Cooler', `(() => { const b = s.addButtons.get('${f}'); return [b.x, b.y]; })()`);
     await page.mouse.click(x, y); await wait(120);
   }
-  check('...clicking each picture adds one of each', await sc('Cooler', "s.order.slots.filter(x => x.quantity > 0).map(x => x.flavour + ':' + x.quantity).join()"), 'eclair:1,spongepop:1,explorer:1,cookie:1,louball:1');
+  check('...clicking each picture adds one of each', await sc('Cooler', "s.order.slots.filter(x => x.quantity > 0).map(x => x.flavour + ':' + x.quantity).join()"), 'eclair:1,spongepop:1,explorer:1,louball:1,drumcone:1');
   check("...Today's Menu shows five cards, smaller, all on the wall (left of x 940)", await sc('Cooler', "(() => { const v = s.cards.filter(c => c.container.visible); const last = v[v.length - 1].container; return v.length + ' ' + (last.scaleX < 1) + ' ' + (last.x + 156 * last.scaleX <= 941) + ' ' + (v[0].container.x === 262); })()"), '5 true true true');
   await page.mouse.move(5, 5); await wait(150);
   await page.screenshot({ path: outDir + '/icecreams_cooler_five.png' });
@@ -85,7 +92,7 @@ const { chromium } = require('playwright');
     await page.screenshot({ path: outDir + '/icecreams_more_junk.png' });
     await own(false); await wait(700);
     check('...without it the cooler is 18 again', await sc('Cooler', 's.order.capacity'), 18);
-    for (const f of ['eclair', 'spongepop', 'explorer', 'cookie', 'louball']) await sc('Cooler', `(s.order.addOne('${f}'), true)`);
+    for (const f of ['eclair', 'spongepop', 'explorer', 'louball', 'drumcone']) await sc('Cooler', `(s.order.addOne('${f}'), true)`);
     await sc('Cooler', '(s.refresh(), true)');
   }
 
@@ -94,10 +101,10 @@ const { chromium } = require('playwright');
   const plusAlpha = (f) => sc('Cooler', `s.cards.find(c => c.flavour === '${f}').plus.alpha`);
   check('SCREAM-374: the eclair went onto the menu at its top price, $2.50: the + is greyed', (await sc('Cooler', "s.order.slots[0].priceCents")) + ' ' + (await plusAlpha('eclair')), '250 0.35');
   check('...raised 20 times it stops at the $2.50 on its note, and the + is greyed', (await raise('eclair', 20)) + ' ' + (await plusAlpha('eclair')), '250 0.35');
-  check('...SpongePop, the Explorer Pop and the Lou Ball stop at $3.00; the sandwich at the general $4.00', [await raise('spongepop', 20), await raise('explorer', 20), await raise('louball', 20), await raise('cookie', 20)].join(), '300,300,300,400');
+  check('...SpongePop, the Explorer Pop, the Lou Ball and the Drum Cone stop at $3.00', [await raise('spongepop', 20), await raise('explorer', 20), await raise('louball', 20), await raise('drumcone', 20)].join(), '300,300,300,300');
   await page.screenshot({ path: outDir + '/icecreams_price_cap.png' });
   check('...lowered one step the + is bright again', (await sc('Cooler', "(s.order.changePrice('eclair', -25), s.refresh(), s.order.slots[0].priceCents)")) + ' ' + (await plusAlpha('eclair')), '225 1');
-  check('...an old save\'s higher price is brought down when the cooler opens', await (async () => { await ev("(e.coolerSlots[0].priceCents = 900, true)"); await sc('Cooler', '(s.scene.restart(), true)'); await wait(700); const got = (await ev('e.slots[0].priceCents')) + ' ' + (await sc('Cooler', 's.order.slots[0].priceCents')); for (const f of ['eclair', 'spongepop', 'explorer', 'cookie', 'louball']) await sc('Cooler', `(s.order.addOne('${f}'), true)`); await sc('Cooler', '(s.refresh(), true)'); return got; })(), '250 250');
+  check('...an old save\'s higher price is brought down when the cooler opens', await (async () => { await ev("(e.coolerSlots[0].priceCents = 900, true)"); await sc('Cooler', '(s.scene.restart(), true)'); await wait(700); const got = (await ev('e.slots[0].priceCents')) + ' ' + (await sc('Cooler', 's.order.slots[0].priceCents')); for (const f of ['eclair', 'spongepop', 'explorer', 'louball', 'drumcone']) await sc('Cooler', `(s.order.addOne('${f}'), true)`); await sc('Cooler', '(s.refresh(), true)'); return got; })(), '250 250');
   {
     // The price buttons on a small card still work (SpongePop: SCREAM-343 leaves it room under its $3.00).
     const [x, y] = await sc('Cooler', "(() => { const c = s.cards.find(c => c.flavour === 'spongepop').container; return [c.x + (156 - 16) * c.scaleX, c.y + 120 * c.scaleY]; })()");
@@ -106,18 +113,6 @@ const { chromium } = require('playwright');
     await page.mouse.click(x, y); await wait(150);
     check('...a small card\'s + still raises its price', (await sc('Cooler', "s.order.slots.find(x => x.flavour === 'spongepop').priceCents")) - was, 25);
   }
-  // ---- SCREAM-335: the Drum Cone's note, and the cooler with all six ----
-  check('SCREAM-335: the Drum Cone\'s note: $15, beside SpongePop under the eclair (SCREAM-376), with the PO\'s line and the $3.00 limit', await page.evaluate(async () => { const { POWER_UP_TREES } = await import('/src/config/powerUps.js'); const n = POWER_UP_TREES.find(t => t.id === 'icecream').notes.find(n => n.id === 'icecream-drumcone'); return [n.name, n.priceCents, n.col, n.row, n.from.join(), n.description].join(' | '); }), "DRUM CONE | 1500 | 2 | 1 | icecream-eclair | Drum solo reaches more of the neighborhood. The average person won't pay more than $3.00 for one. Costs you $0.75 each to stock.");
-  check('...bought (the Explorer Pop is owned): $0.75 to stock (SCREAM-365), refused above $3.00', (await ev("e.buyPowerUp('icecream-drumcone')")) + ' ' + (await page.evaluate(async () => { const { getFlavour } = await import('/src/config/flavours.js'); const e = window.__game.registry.get('evening'); return getFlavour('drumcone').costCents + ' ' + e.refuseAboveCents('drumcone') + ' ' + e.slots.find(x => x.flavour === 'drumcone').priceCents; })), 'true 75 300 300');
-  await sc('Cooler', '(s.scene.restart(), true)'); await wait(700);
-  check('Six ice creams unlocked: six rows, all above the totals', await sc('Cooler', "s.offered.map(f => f.id).join() + ' ' + s.rowYs.join() + ' ' + (Math.max(...s.rowYs) + 20 < s.totals.y - 14)"), 'eclair,spongepop,explorer,cookie,louball,drumcone 140,182,224,266,308,350 true');
-  for (const f of ['eclair', 'spongepop', 'explorer', 'cookie', 'louball', 'drumcone']) {
-    const [x, y] = await sc('Cooler', `(() => { const b = s.addButtons.get('${f}'); return [b.x, b.y]; })()`);
-    await page.mouse.click(x, y); await wait(120);
-  }
-  check("...Today's Menu shows six cards, all on the wall", await sc('Cooler', "(() => { const v = s.cards.filter(c => c.container.visible); const last = v[v.length - 1].container; return v.length + ' ' + (last.x + 156 * last.scaleX <= 941) + ' ' + v.map(c => c.flavour).join(); })()"), '6 true eclair,spongepop,explorer,cookie,louball,drumcone');
-  await page.mouse.move(5, 5); await wait(150);
-  await page.screenshot({ path: outDir + '/icecreams_cooler_six.png' });
   await sc('Cooler', '(s.buyButton.emit("pointerdown"), true)'); await wait(300);
   check('...bought: one Two Ball Lou Ball in the cooler', await ev("e.slots.find(s => s.flavour === 'louball').quantity"), 1);
 
@@ -130,19 +125,28 @@ const { chromium } = require('playwright');
   await drive('(() => { const r = s.homeBay.rotation; s.truck.setPosition(s.homeBay.x + Math.cos(r) * 300, s.homeBay.y + Math.sin(r) * 300); s.homeArmed = false; s.speed = 0; s.parkBrake = true; return true; })()');
   check('Before any sale the steering is normal and nothing is shown', (await ev('e.steeringReversed')) + ' ' + (await drive('s.reversedLabel.visible')), 'false false');
   check('A sale of an eclair: the usual tip, steering still normal', await sell('eclair'), 'eclair | factor 1 | tip 80 | reversed 0');
-  check('SCREAM-334: a sale with a Two Ball Lou Ball pays double the tip, and the steering is reversed for 10 seconds', await sell('louball'), 'louball | factor 2 | tip 160 | reversed 10000');
+  check('SCREAM-334: a sale with a Two Ball Lou Ball pays 1.5 times the tip (SCREAM-389; was double), and the controls are reversed for 10 seconds', await sell('louball'), 'louball | factor 1.5 | tip 120 | reversed 10000');
   await wait(400);
-  check('...the countdown shows, starting at 10', (await drive('s.reversedLabel.visible')) + ' | ' + (await drive('s.reversedLabel.text')) + ' | ' + (await ev('e.steeringReversedMs') >= 9000), 'true | STEERING REVERSED  10 | true');
+  check('...the countdown shows, starting at 10', (await drive('s.reversedLabel.visible')) + ' | ' + (await drive('s.reversedLabel.text')) + ' | ' + (await ev('e.steeringReversedMs') >= 9000), 'true | CONTROLS REVERSED  10 | true');
   // SCREAM-358 (PO, November 15): the 10 seconds only run while the truck is moving.
   check('SCREAM-358: parked since the sale, none of the 10 seconds has gone, and the countdown still shows', (await ev('e.steeringReversedMs')) + ' ' + (await drive('s.reversedLabel.visible')), '10000 true');
   await page.screenshot({ path: outDir + '/icecreams_steering_reversed.png' });
   // Driving with Right held, frame by frame (like the feel suite). Reversed, the truck turns left (its heading goes down).
   const turned = () => drive(`(() => { const g = s.roads.nearestSegment(s.truck.x, s.truck.y); s.truck.setPosition((g.ax + g.bx) / 2, (g.ay + g.by) / 2); s.setHeading(Math.atan2(g.by - g.ay, g.bx - g.ax) * 180 / Math.PI); const h0 = s.heading; s.parkBrake = false; s.held = ['right']; for (let i = 0; i < 6; i++) { s.speed = 40; s.update(0, 16); } const d = s.heading - h0; s.held = []; s.speed = 0; s.parkBrake = true; return Math.abs(d) < 0.2 ? 0 : Math.sign(d); })()`);
   check('...holding Right turns the truck left', await turned(), -1);
+  // SCREAM-389: the gas and the brake swap too. From a stop: Down drives forward, Up backs up. From 100 px/s: Up slows it.
+  const pedal = (key, speed) => drive(`(() => { const g = s.roads.nearestSegment(s.truck.x, s.truck.y); s.truck.setPosition((g.ax + g.bx) / 2, (g.ay + g.by) / 2); s.setHeading(Math.atan2(g.by - g.ay, g.bx - g.ax) * 180 / Math.PI); s.parkBrake = false; s.speed = ${speed}; s.held = ['${key}']; for (let i = 0; i < 60; i++) s.update(0, 16); const v = s.speed; s.held = []; s.speed = 0; s.parkBrake = true; return v > ${speed} + 0.5 ? 'faster' : v < 0 ? 'backwards' : v < ${speed} - 0.5 ? 'slower' : 'same'; })()`);
+  await ev('(e.steeringReversedMs = 10000, true)');
+  check('SCREAM-389: reversed, Down is the gas...', await pedal('down', 0), 'faster');
+  await ev('(e.steeringReversedMs = 10000, true)');
+  check('...Up slows a moving truck...', await pedal('up', 100), 'slower');
+  await ev('(e.steeringReversedMs = 10000, true)');
+  check('...and Up held at a stop backs it up', await pedal('up', 0), 'backwards');
+  await ev('(e.steeringReversedMs = 10000, true)'); await turned();
   check('...they run down while the truck moves (the six frames driven above)', await ev('e.steeringReversedMs < 10000 && e.steeringReversedMs > 9000'), true);
   const left = await ev('e.steeringReversedMs'); await wait(600);
   check('...and wait again once it is parked on the brake', (await ev('e.steeringReversedMs')) === left, true);
-  check('...a second sale starts the 10 seconds again; it doesn\'t add up', await sell('louball'), 'louball | factor 2 | tip 160 | reversed 10000');
+  check('...a second sale starts the 10 seconds again; it doesn\'t add up', await sell('louball'), 'louball | factor 1.5 | tip 120 | reversed 10000');
   await ev('(e.steeringReversedMs = 60, true)'); await turned(); await wait(200); // six moving frames (96 ms) use them up
   check('...when they run out the steering is normal again and the countdown goes', (await ev('e.steeringReversed')) + ' ' + (await drive('s.reversedLabel.visible')) + ' ' + (await turned()), 'false false 1');
 
@@ -160,7 +164,7 @@ const { chromium } = require('playwright');
   check('...with the speaker upgrade the 10% is on top of it', await ev("(() => { const before = e.spec.musicRadius; e.powerUpsOwned.push('upgrade-speaker'); e.buyPowerUp('nothing'); return true; })()") && await page.evaluate(async () => { const { truckSpec } = await import('/src/state/TruckSpec.js'); const e = window.__game.registry.get('evening'); const base = truckSpec(true, e.powerUpsOwned).musicRadius; e.truckNow = truckSpec(true, e.powerUpsOwned); return Math.round((e.spec.musicRadius / base) * 100) / 100 + ' ' + (base > 170); }), '1.1 true');
   await ev('(e.drumSoloMs = 200, true)'); await wait(600);
   check('...when the 30 seconds run out the tune is back, the ring is its own size and the countdown goes', (await music('m.drumSolo')) + ' ' + (await ev('e.drumSolo')) + ' ' + (await drive('s.drumLabel.visible')) + ' ' + (await drive('Math.round(s.ring.radius) === Math.round(' + (await ev('e.truckNow.musicRadius')) + ')')) + ' ' + (await drive('s.songLabel.text !== "♪ Drum Solo"')), 'false false false true true');
-  check('...a sale with both: double tip, reversed steering and the drum solo together', await page.evaluate(() => { const e = window.__game.registry.get('evening'); const before = e.coolerSlots.map(s => s.quantity); e.coolerSlots.forEach(s => { s.quantity = s.flavour === 'louball' || s.flavour === 'drumcone' ? 1 : 0; }); let sale; for (let i = 0; i < 40 && !(sale && sale.louBall && sale.drumCone); i++) { sale = e.startSale(); e.saleNow = null; e.setCustomerWaiting(false); } e.coolerSlots.forEach((s, i) => { s.quantity = before[i]; }); return sale.louBall + ' ' + sale.drumCone + ' ' + sale.tipFactor; }), 'true true 2');
+  check('...a sale with both: double tip, reversed controls and the drum solo together', await page.evaluate(() => { const e = window.__game.registry.get('evening'); const before = e.coolerSlots.map(s => s.quantity); e.coolerSlots.forEach(s => { s.quantity = s.flavour === 'louball' || s.flavour === 'drumcone' ? 1 : 0; }); let sale; for (let i = 0; i < 40 && !(sale && sale.louBall && sale.drumCone); i++) { sale = e.startSale(); e.saleNow = null; e.setCustomerWaiting(false); } e.coolerSlots.forEach((s, i) => { s.quantity = before[i]; }); return sale.louBall + ' ' + sale.drumCone + ' ' + sale.tipFactor; }), 'true true 1.5');
 
   // ---- SCREAM-340: Back It Up ----
   {

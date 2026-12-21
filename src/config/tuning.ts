@@ -333,8 +333,20 @@ export const BASS_PRICE_CENTS = 2000; // SCREAM-369 (PO, November 16): prices by
  * Speaker with Heavier Bass half as likely again (CUSTOMER_INDOORS_FACTOR). The bass no longer makes
  * the some-days people 10% likelier (it was BASS_SOMETIMES_FACTOR, 1.1).
  */
-export const STORY_INDOORS_FACTOR = 0.25;
-export const BASS_INDOORS_FACTOR = 0.5;
+export const STORY_INDOORS_FACTOR = 0.1; // SCREAM-393: a tenth (it was a quarter, 0.25)
+export const BASS_INDOORS_FACTOR = 1; // SCREAM-393: walls don't matter with the bass (it was half, 0.5)
+/**
+ * SCREAM-393 (PO, November 17: "How can I make the speaker powerups pay off more ... The radius should
+ * start smaller ... the bass powerup should work much better ... and/or the people inside should be even
+ * harder to get out of the house"; shown 200 simulated evenings per setup he chose "the last row"):
+ * Story's ring starts at 150 px and Upgrade Speaker takes it to 181.5 px (STORY_MUSIC_RADIUS_FACTOR,
+ * SPEAKER_RADIUS_FACTOR); indoors is a tenth as likely, and as likely as outdoors with the bass (above);
+ * and in Story (not the uncle's evening) people who buy are indoors about half the time, with these in
+ * place of BUYERS_START_OUTSIDE_CHANCE, BUYERS_OUTSIDE_SECONDS and BUYERS_INSIDE_SECONDS.
+ */
+export const STORY_BUYERS_START_OUTSIDE_CHANCE = 0.5;
+export const STORY_BUYERS_OUTSIDE_SECONDS: readonly [number, number] = [20, 50];
+export const STORY_BUYERS_INSIDE_SECONDS: readonly [number, number] = [20, 50];
 
 /** How fast a customer walks to the curb and along it, in px per second. SCREAM-140 (PO, November 2): half the old 75. */
 export const CUSTOMER_RUN_SPEED = 37;
@@ -420,6 +432,16 @@ export const FUEL_STORY_MIN_START = 1 / 6;
  */
 export const TOW_MESSAGE_SECONDS = 2.5;
 
+/**
+ * SCREAM-390 (PO, November 17: "I like adding a price to the towing. Let's say $25."): in Story (not the
+ * uncle's evening), running the tank dry costs this for the tow home. His answers: the full amount is
+ * always charged ("Go below $0, run ends": the out-of-money rule then ends the run), and the next day
+ * still starts with FUEL_STORY_OUT_OF_GAS_START. Quick play is not charged.
+ */
+export const TOW_COST_CENTS = 2500;
+/** SCREAM-390: the tow truck that pops up with "Needed a tow home." pulses this many times (like GAS_CAN_PULSES), then stays. */
+export const TOW_TRUCK_PULSES = 3;
+
 /** PO (November 2): Quick play has fuel too, but starts each evening with a full tank. */
 export const FUEL_QUICK_PLAY_START = 1;
 /** SCREAM-171: the guided tutorial starts low on gas (the uncle: "Let's go get some gas"). */
@@ -480,7 +502,7 @@ export const STORY_TRUCK_ROLL_SECONDS = 4;
  */
 export const GITTY_UP_ACCELERATION_FACTOR = 1.1;
 /** SCREAM-309 (PO: "Lets go with $20"). */
-export const GITTY_UP_PRICE_CENTS = 3000; // SCREAM-364 (PO, November 16): swapped with More Space for Scream's (was $20) // SCREAM-369 (PO, November 16): prices by row, $10, $15, $20, $30 (was $50)
+// SCREAM-395: GITTY_UP_PRICE_CENTS is gone: this note is paid with XP now (XP_NOTE_PRICES).
 /**
  * SCREAM-310 (PO, November 14): the Trot power-up: "Increase the speed of the truck as it rolls
  * without any gas pedal pushed." "The roll should be the creep speed": the creep is this many times
@@ -495,25 +517,25 @@ export const TROT_CREEP_FACTOR = 2.1;
  * trot, just on top of it" (it added Trot's step again). SCREAM-336 (PO, November 15): "trot and steam
  * should be another 2x increase": it doubles the roll speed Trot gives (25.2 to 50.4 px/s).
  */
-export const STEAM_PRICE_CENTS = 2000; // SCREAM-369 (PO, November 16): prices by row, $10, $15, $20, $30 (was $30)
+// SCREAM-395: STEAM_PRICE_CENTS is gone: this note is paid with XP now (XP_NOTE_PRICES).
 export const STEAM_CREEP_FACTOR = 2;
 /** SCREAM-325 (PO, November 14): Brakes Made This Century, $30: braking 5% better (braking time / 1.05; 10% at first, the PO while testing: "only be 5% better as well"). */
-export const BRAKES_PRICE_CENTS = 2000; // SCREAM-369 (PO, November 16): prices by row, $10, $15, $20, $30 (was $30)
+// SCREAM-395: BRAKES_PRICE_CENTS is gone: this note is paid with XP now (XP_NOTE_PRICES).
 export const BRAKES_FACTOR = 1.05;
 /** SCREAM-80 (PO, November 14): Train Off The Tracks, $30: top speed x 1.05 (10% at first; the PO while testing: "increase the max velocity by 5 ... not 10"). */
-export const TRAIN_PRICE_CENTS = 2000; // SCREAM-369 (PO, November 16): prices by row, $10, $15, $20, $30 (was $30)
+// SCREAM-395: TRAIN_PRICE_CENTS is gone: this note is paid with XP now (XP_NOTE_PRICES).
 export const TRAIN_TOP_SPEED_FACTOR = 1.05;
 /** SCREAM-310 (PO: "Lets go with $20"). */
-export const TROT_PRICE_CENTS = 1500; // SCREAM-369 (PO, November 16): prices by row, $10, $15, $20, $30 (was $20)
+// SCREAM-395: TROT_PRICE_CENTS is gone: this note is paid with XP now (XP_NOTE_PRICES).
 /** SCREAM-81 (PO, November 14): Upgrade Speaker, $30: the music ring reaches 10% further (Story's 165 px to about 182). */
 export const SPEAKER_PRICE_CENTS = 1500; // SCREAM-369 (PO, November 16): prices by row, $10, $15, $20, $30 (was $30)
-export const SPEAKER_RADIUS_FACTOR = 1.1;
+export const SPEAKER_RADIUS_FACTOR = 1.21; // SCREAM-393: Story's 150 px to 181.5 px (it was 1.1: 165 to 181.5)
 /** SCREAM-317 (PO, November 14): the Calculator note, $30. */
-export const CALCULATOR_PRICE_CENTS = 1500; // SCREAM-369 (PO, November 16): prices by row, $10, $15, $20, $30 (was $30)
+// SCREAM-395: CALCULATOR_PRICE_CENTS is gone: this note is paid with XP now (XP_NOTE_PRICES).
 /** SCREAM-330 (PO, November 14): This Century Register, $40 (his answer): a tablet at the window; a click on an ice cream adds its price. */
-export const REGISTER_PRICE_CENTS = 2000; // SCREAM-369 (PO, November 16): prices by row, $10, $15, $20, $30 (was $40)
+// SCREAM-395: REGISTER_PRICE_CENTS is gone: this note is paid with XP now (XP_NOTE_PRICES).
 /** Story's music reaches this share of MUSIC_RING_RADIUS. PO, November 12: 85% (engineering's first guess was 75%). */
-export const STORY_MUSIC_RADIUS_FACTOR = 0.55; // (02:17) "the same amount": 70%; (02:36) "another 85% of max": another 15 points, 300 to 165
+export const STORY_MUSIC_RADIUS_FACTOR = 0.5; // SCREAM-393: 150 px (it was 0.55, 165 px). Before: (02:17) "the same amount": 70%; (02:36) "another 85% of max": another 15 points, 300 to 165
 /**
  * SCREAM-269 (PO, November 12: "24 to start"): in Story the right half of every crate is covered, so
  * the cooler holds half as much: 3 crates x 8 squares = 24 (SCREAM-25 will uncover them). It was 2
@@ -596,7 +618,7 @@ export const HINT_MAX_PER_EVENING = 2;
  * SCREAM-245 (PO, November 14): the Handy Notebook, $40 (his answer). Every hint a customer says
  * at the window is written down once it is owned. How many fit on a page of it.
  */
-export const NOTEBOOK_PRICE_CENTS = 2000; // SCREAM-369 (PO, November 16): prices by row, $10, $15, $20, $30 (was $40)
+// SCREAM-395: NOTEBOOK_PRICE_CENTS is gone: this note is paid with XP now (XP_NOTE_PRICES).
 export const NOTEBOOK_ENTRIES_PER_PAGE = 4;
 
 // ---- Customers mention their own schedule (SCREAM-247) ----
@@ -681,7 +703,9 @@ export const GAS_CAN_PULSES = 3;
  * driving. The note costs $30, one costs $2.00, and customers pay up to $3.00 (he first said $3.75, then, November 15: "The two ball and the drum can be sold for $3")
  * (ICE_CREAM_UNLOCK_PRICES, flavours.ts, STORY_REFUSE_ABOVE_CENTS).
  */
-export const LOU_BALL_TIP_FACTOR = 2;
+// SCREAM-389 (PO, November 17: "Let's make the tip reduce"; his answer "Tip x 1.5"): one and a half times the tip (it was 2).
+// The same sale's 10 seconds now swap the gas and the brake as well as left and right (DriveScene.driveHard).
+export const LOU_BALL_TIP_FACTOR = 1.5;
 export const LOU_BALL_REVERSED_SECONDS = 10;
 
 /**
@@ -700,7 +724,7 @@ export const DRUM_CONE_SOLO_SECONDS = 30;
  * strength are engineering's proposals; the strength isn't shown (decision 132). Story's top reverse
  * speed goes from about 46 to about 68 px/s.
  */
-export const BACK_IT_UP_PRICE_CENTS = 3000; // SCREAM-369 (PO, November 16): prices by row, $10, $15, $20, $30 (was $40)
+// SCREAM-395: BACK_IT_UP_PRICE_CENTS is gone: this note is paid with XP now (XP_NOTE_PRICES).
 export const BACK_IT_UP_REVERSE_FACTOR = 1.5;
 
 /**
@@ -719,7 +743,7 @@ export const MORE_JUNK_EXTRA_ROWS = 1;
  * truck who is off screen has a round marker at the screen's edge, with their face, pointing at them.
  * The price and the marker's sizes (px on the map, before the camera's zoom) are engineering's proposals.
  */
-export const MIRRORS_PRICE_CENTS = 3000; // SCREAM-369 (PO, November 16): prices by row, $10, $15, $20, $30 (was $50)
+// SCREAM-395: MIRRORS_PRICE_CENTS is gone: this note is paid with XP now (XP_NOTE_PRICES).
 export const MIRROR_MARKER_RADIUS = 13;
 export const MIRROR_MARKER_MARGIN = 24;
 /** Extra room kept clear at the top (song name, credit) and bottom (key hints, park brake) of the road view, map px. */
@@ -742,7 +766,7 @@ export const MIRROR_MARKER_DIAL = { w: 175, h: 120 };
 export const CHASE_ADULT_SECONDS = 30;
 export const CHASE_SLOW_KID_SECONDS = 20;
 export const FAST_KID_SPEED_FACTOR = 1.5;
-export const SPEEDY_PRICE_CENTS = 3000; // SCREAM-369 (PO, November 16): prices by row, $10, $15, $20, $30 (was $60)
+// SCREAM-395: SPEEDY_PRICE_CENTS is gone: this note is paid with XP now (XP_NOTE_PRICES).
 export const SPEEDY_SPEED_FACTOR = 1.25;
 
 /**
@@ -854,3 +878,90 @@ export const HOME_DRIVE_PARK_GLIDE = 90;
 export const HOME_DRIVE_GAP = 14;
 /** How near a moving car's path a person on foot has to be to make it wait, px. */
 export const HOME_DRIVE_PERSON_ROOM = 22;
+
+/**
+ * SCREAM-394 (PO, November 17: "a few people who are randomly walking up and down the streets of the
+ * elm park map ... random chances of buying ice cream ... come from the edge map and walk around
+ * awhile before they leave"; his answers: "20 people total in the evening. A few wandering around
+ * most of the time, others only around for an hour or so", "Random 10% to 50% each" (the sheet's
+ * Likelihood), "Engineering drafts, I adjust"). Story, Elm Park, not the uncle's evening. The numbers
+ * below are engineering's proposals.
+ */
+export const WALKERS_TONIGHT = 16; // of the sheet's 20, picked each evening (it was all 20 until the PO asked for a lower peak, November 17, 21:39)
+/** How many of them are out most of the evening: on the streets at 4:00, leaving in WALKER_LONG_LEAVE_MINUTES. */
+export const WALKER_LONG_STAY = 4;
+export const WALKER_LONG_LEAVE_MINUTES: readonly [number, number] = [19 * 60 + 20, 19 * 60 + 55];
+/**
+ * The others: when they come in (minutes since midnight), and how long they wander before they head
+ * for a way out (game minutes). Getting out takes about half a game hour more (the blocks are long),
+ * so they are around "for an hour or so" in all (measured over 200 simulated evenings).
+ */
+export const WALKER_ENTER_MINUTES: readonly [number, number] = [16 * 60 + 20, 19 * 60];
+export const WALKER_STAY_MINUTES: readonly [number, number] = [25, 50];
+/**
+ * PO, November 17, 21:39, after seeing the numbers (about 10 on the map from 5:30 to 7:00): "Lets
+ * slightly reduce the amount at the peak and lets have the people be heaviest at the start of the day."
+ * So some of the short-stay walkers are already on the streets at 4:00 (WALKER_OUT_AT_START of them),
+ * and the rest come in early more often than late: a roll from 0 to 1 raised to WALKER_ENTER_SKEW picks
+ * the moment in WALKER_ENTER_MINUTES (1 = evenly spread). Engineering's numbers.
+ */
+export const WALKER_OUT_AT_START = 5;
+/** How long the ones out at the start go on wandering from 4:00 (game minutes): they have been out a while already. */
+export const WALKER_START_STAY_MINUTES: readonly [number, number] = [5, 40];
+export const WALKER_ENTER_SKEW = 1.5;
+/** Their walking speed, px a second (the same as someone walking home, AWAY_WALK_SPEED). */
+export const WALKER_SPEED = 30;
+/**
+ * From the edge of a lane to where they walk (a street's middle to there is 60 px a lane plus this). The
+ * sidewalk is the 13 px from about 57 to 70 px out; 12 keeps their feet on its outer edge. (It was 7.)
+ */
+export const WALKER_SIDEWALK_GAP = 12;
+/**
+ * PO, November 17, 21:46: "The walkers are having a tendency to be in the street a lot. I want to remove
+ * that, I know they need to be in the street at points but try and make it as quick as possible." They
+ * stop at the block's corner, this far clear of the cross street's sidewalk line, never in the junction;
+ * a crossing is one straight walk from corner to corner.
+ */
+export const WALKER_CORNER_GAP = 4;
+/** A corner where they stop has no asphalt within this of their feet (by the map's road mask). */
+export const WALKER_KERB_CLEAR = 8;
+/** A corner further off than this is across a street (nearer is the same corner of the block). */
+export const WALKER_CORNER_STEP = 30;
+/** How fast they cross a street, px a second (their walk is WALKER_SPEED). */
+export const WALKER_CROSS_SPEED = 66;
+/** At a corner, a way on that needs no crossing is this many times likelier than one that does. */
+export const WALKER_NO_CROSSING_WEIGHT = 3;
+/** Two streets meet where one's end is within this of the other. */
+export const WALKER_JOIN_REACH = 90;
+/** A street end is a way in and out when straight on from it leaves the map within this. */
+export const WALKER_EXIT_REACH = 650;
+/** Walkers keep this far outside a roundabout's road: no corner nearer, and no way in or out across one. */
+export const WALKER_RING_CLEAR = 70;
+/** Someone whose time is up and still hasn't reached a way out after this many more corners heads straight for the nearest edge. */
+export const WALKER_LATE_LEGS = 8;
+
+// ---- SCREAM-395 (PO, November 17): XP, and the cork board's XP tree ----
+// "All the other items, I want to pull into a new system where its based on XP or experience points."
+// Story only, and not while the uncle is with you (PO: "No xp in quickplay. No xp when the uncle is with
+// you but once he leaves then you can."). Every number below is engineering's draft for him to adjust.
+
+/** What an XP note costs, by its row on the board (top row first). */
+// SCREAM-398 (PO, November 18: "Rise by row"): the XP tree has six rows now; engineering's draft numbers (all eleven notes: 840 XP; they were 740).
+export const XP_NOTE_PRICES = [40, 50, 60, 80, 100, 120];
+/** PO: "customers served at steps (1, 3, 5, 8, 12...)": the XP for reaching each step in one evening. */
+export const XP_SERVED_STEPS: readonly (readonly [customers: number, xp: number])[] = [[1, 2], [3, 3], [5, 4], [8, 6], [12, 8], [16, 10], [20, 12]];
+/** PO: "each new person served for the first time". */
+export const XP_NEW_PERSON = 3;
+/** PO: "regulars served". */
+export const XP_REGULAR = 2;
+/** PO: "a hard-to-find customer (big)". */
+export const XP_HARD_TO_FIND = 25;
+/** PO: "a walker served". */
+export const XP_WALKER = 4;
+/** PO: "a fast correct price": the right price while the tip is still at its top step. */
+export const XP_FAST_PRICE = 1;
+/** PO: "an evening with no dents". Only if the truck left home. */
+export const XP_NO_DENTS = 5;
+/** PO: "distance driven, (similar to customers served at steps, 100px, 250px, so on, something like that (small)": px driven in one evening. */
+export const XP_DISTANCE_STEPS_PX: readonly number[] = [100, 250, 500, 1000, 2500, 5000, 10000, 15000, 20000, 30000];
+export const XP_DISTANCE_STEP = 1;
